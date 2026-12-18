@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://penpot.app/plugins/styles.css">
+<style>
+  body { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  h1 { font-size: 14px; margin: 0; flex: 1; }
+  select { width: 64px; }
+  #info { min-height: 18px; }
+  button[disabled] { opacity: .5; }
+</style>
+</head>
+<body data-theme="light">
+  <div class="row">
+    <h1 id="title"></h1>
+    <select id="lang" aria-label="Language">
+      <option value="fr">FR</option>
+      <option value="en">EN</option>
+    </select>
+    <button id="go" type="button" data-appearance="primary"></button>
+  </div>
+  <p id="help" class="body-s"></p>
+  <p id="info" class="body-s" aria-live="polite"></p>
+
+<script>
+const T = {
+  fr: {
+    title: "Composant creator",
+    go: "Créer",
+    help: "Sélectionne plusieurs éléments : chacun devient son propre composant. Les éléments déjà composants sont ignorés.",
+    sel: (n) => n + " élément(s) sélectionné(s)",
+    none: "Aucune sélection",
+    res: (c, s, f) => c + " créé(s)" + (s ? ", " + s + " ignoré(s)" : "") + (f ? ", " + f + " en erreur" : ""),
+  },
+  en: {
+    title: "Component creator",
+    go: "Create",
+    help: "Select several elements: each one becomes its own component. Elements that are already components are skipped.",
+    sel: (n) => n + " element(s) selected",
+    none: "Nothing selected",
+    res: (c, s, f) => c + " created" + (s ? ", " + s + " skipped" : "") + (f ? ", " + f + " failed" : ""),
+  },
+};
+let lang = navigator.language && navigator.language.startsWith("fr") ? "fr" : "en";
+let count = 0;
+const $ = (id) => document.getElementById(id);
+
+function render(info) {
+  const t = T[lang];
+  document.documentElement.lang = lang;
+  $("lang").value = lang;
+  $("title").textContent = t.title;
+  $("go").textContent = t.go;
+  $("help").textContent = t.help;
+  $("go").disabled = count === 0;
+  $("info").textContent = info || (count ? t.sel(count) : t.none);
+}
+
+$("lang").addEventListener("change", (e) => { lang = e.target.value; render(); });
+$("go").addEventListener("click", () => parent.postMessage({ type: "create" }, "*"));
+
+window.addEventListener("message", (e) => {
+  const m = e.data;
+  if (!m) return;
+  if (m.type === "selection") { count = m.count; render(); }
+  if (m.type === "theme") document.body.dataset.theme = m.theme;
+  if (m.type === "result") { const t = T[lang]; render(t.res(m.created, m.skipped, m.failed)); }
+});
+
+const theme = new URLSearchParams(location.search).get("theme");
+if (theme) document.body.dataset.theme = theme;
+render();
+parent.postMessage({ type: "ready" }, "*");
+</script>
+</body>
+</html>

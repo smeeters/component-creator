@@ -1,0 +1,6 @@
+{
+  "name": "Composant creator",
+  "description": "Crée un composant pour chaque élément sélectionné, en une seule fois. / Creates one component per selected element in one click.",
+  "code": "plugin.js",
+  "permissions": ["content:read", "content:write", "library:read", "library:write"]
+}
