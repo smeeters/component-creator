@@ -1,6 +1,9 @@
 {
   "name": "Composant creator",
-  "description": "Crée un composant pour chaque élément sélectionné, en une seule fois. / Creates one component per selected element in one click.",
+  "description": "Crée un composant pour chaque élément sélectionné, en une seule fois.",
+  "host": "https://smeeters.github.io/component-creator",
   "code": "plugin.js",
+  "icon": "icon.svg",
+  "version": 2,
   "permissions": ["content:read", "content:write", "library:read", "library:write"]
 }
