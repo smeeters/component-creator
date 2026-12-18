@@ -2,14 +2,23 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<link rel="stylesheet" href="https://penpot.app/plugins/styles.css">
 <style>
-  body { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
-  .row { display: flex; align-items: center; gap: 8px; }
-  h1 { font-size: 14px; margin: 0; flex: 1; }
-  select { width: 64px; }
-  #info { min-height: 18px; }
-  button[disabled] { opacity: .5; }
+  :root { --bg:#ffffff; --fg:#18181a; --muted:#6e6e78; --field:#f0f0f3; --line:#d4d4da; --accent:#7efff5; --on-accent:#18181a; }
+  body[data-theme="dark"] { --bg:#18181a; --fg:#eeeef0; --muted:#a0a0aa; --field:#2a2a2e; --line:#3c3c42; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:12px; background:var(--bg); color:var(--fg);
+         font-family: "Work Sans", system-ui, -apple-system, "Segoe UI", sans-serif; font-size:13px;
+         display:flex; flex-direction:column; gap:12px; }
+  .row { display:flex; align-items:center; gap:8px; }
+  h1 { font-size:14px; font-weight:600; margin:0; flex:1; }
+  p { margin:0; line-height:1.4; }
+  #help { color:var(--muted); }
+  #info { min-height:18px; }
+  select, button { font:inherit; height:32px; border-radius:8px; border:1px solid var(--line);
+                   background:var(--field); color:var(--fg); padding:0 10px; cursor:pointer; }
+  button#go { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:600; }
+  button[disabled] { opacity:.4; cursor:not-allowed; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 </style>
 </head>
 <body data-theme="light">
@@ -19,10 +28,10 @@
       <option value="fr">FR</option>
       <option value="en">EN</option>
     </select>
-    <button id="go" type="button" data-appearance="primary"></button>
+    <button id="go" type="button"></button>
   </div>
-  <p id="help" class="body-s"></p>
-  <p id="info" class="body-s" aria-live="polite"></p>
+  <p id="help"></p>
+  <p id="info" aria-live="polite"></p>
 
 <script>
 const T = {
