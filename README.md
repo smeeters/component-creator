@@ -19,7 +19,7 @@ Dans Penpot : Plugins → Installer un plugin, puis coller l'URL :
 3. Cliquer sur **Créer**
 
 Les éléments déjà composants sont ignorés.
-Variantes : chaque ligne = une taille (plus grand côté) + une couleur (token ou style).
+Variantes : chaque ligne = une taille (plus grand côté) + une couleur (token ou style). Fonctionne aussi sur un composant existant : l'original est conservé et chaque ligne ajoute une variante.
 
 ---
 Version 1.0

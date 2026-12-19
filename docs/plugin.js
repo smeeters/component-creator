@@ -65,12 +65,20 @@ function recolor(node, color, token) {
   if (node.children) node.children.forEach((c) => recolor(c, color, token));
 }
 
-// Plus grand côté = size, proportions conservées
+// Plus grand côté = size, proportions conservées (le contenu d'un board suit)
 function fitTo(shape, size) {
   const max = Math.max(shape.width, shape.height);
   if (!max || !size) return;
   const k = size / max;
-  shape.resize(shape.width * k, shape.height * k);
+  if (shape.type === "board" && shape.children && shape.children.length) {
+    const bx = shape.x, by = shape.y;
+    const kids = shape.children.map((c) => [c, c.x - bx, c.y - by]);
+    kids.forEach(([c]) => { try { c.resize(c.width * k, c.height * k); } catch (e) {} });
+    shape.resize(shape.width * k, shape.height * k);
+    kids.forEach(([c, rx, ry]) => { c.x = shape.x + rx * k; c.y = shape.y + ry * k; });
+  } else {
+    shape.resize(shape.width * k, shape.height * k);
+  }
 }
 
 function applyVariant(shape, v, baseName, multi, combine) {
@@ -121,6 +129,75 @@ function combineVariants(comps, baseName, variants, sizeLabels) {
     props.forEach((pr, i) => target.setVariantProperty(i, pr.value(idx)));
   });
   return true;
+}
+
+// Garantit les propriétés demandées (par nom) dans un groupe de variantes
+function ensureProps(vs, names, fresh) {
+  const pos = {};
+  names.forEach((n, k) => {
+    let i = vs.properties.indexOf(n);
+    if (i < 0) {
+      if (fresh && k === 0) i = 0;
+      else { vs.addProperty(); i = vs.properties.length - 1; }
+      vs.renameProperty(i, n);
+    }
+    pos[n] = i;
+  });
+  return pos;
+}
+
+// Génère des variantes à partir d'un composant déjà existant (l'original est conservé)
+function fromExisting(shape, variants, combine, cell) {
+  const comp = shape.component();
+  const main = comp.mainInstance();
+  const baseName = comp.name;
+  const origMax = Math.round(Math.max(main.width, main.height));
+  const useSize = variants.some((v) => v.size);
+  const useColor = variants.some((v) => v.color);
+
+  const dups = variants.map((v, i) => {
+    const d = comp.duplicate();
+    const m = d.mainInstance();
+    applyVariant(m, v, baseName, true, combine);
+    if (!combine) {
+      try { d.name = m.name; } catch (e) {}
+      m.x = main.x + (i + 1) * cell;
+      m.y = main.y;
+    }
+    return d;
+  });
+  if (!combine || !(useSize || useColor)) return { added: dups.length, grouped: false };
+
+  const names = [];
+  if (useSize) names.push("size");
+  if (useColor) names.push("color");
+  const val = {
+    size: (v) => String(v.size || origMax),
+    color: (v) => (v.color ? v.color.name : "default"),
+  };
+
+  let vs, list, fresh = false;
+  if (comp.isVariant && comp.isVariant()) {
+    vs = comp.variants;
+  } else {
+    const container = penpot.createVariantFromComponents([main, ...dups.map((d) => d.mainInstance())]);
+    container.name = baseName;
+    vs = container.variants;
+    fresh = true;
+  }
+  const pos = ensureProps(vs, names, fresh);
+  list = vs.variantComponents();
+  const find = (c) => list.find((x) => x.id === c.id);
+
+  if (fresh) {
+    const base = find(comp);
+    if (base) names.forEach((n) => base.setVariantProperty(pos[n], n === "size" ? String(origMax) : "default"));
+  }
+  dups.forEach((d, i) => {
+    const t = find(d);
+    if (t) names.forEach((n) => t.setVariantProperty(pos[n], val[n](variants[i])));
+  });
+  return { added: dups.length, grouped: true };
 }
 
 penpot.on("selectionchange", sendSelection);
@@ -177,6 +254,7 @@ penpot.ui.onMessage((msg) => {
   }
 
   let row = 0;
+  const doneComps = new Set();
   for (const id of topIds) {
     try {
       const shape = penpot.currentPage && penpot.currentPage.getShapeById(id);
@@ -184,7 +262,16 @@ penpot.ui.onMessage((msg) => {
       const already =
         (shape.isComponentMainInstance && shape.isComponentMainInstance()) ||
         (shape.isComponentCopyInstance && shape.isComponentCopyInstance());
-      if (already) { skipped++; continue; }
+      if (already) {
+        // Composant existant : l'original est conservé, chaque ligne ajoute une variante
+        const comp = shape.component();
+        if (!comp || doneComps.has(comp.id)) { skipped++; continue; }
+        doneComps.add(comp.id);
+        const r = fromExisting(shape, variants, combine, cell);
+        extra += r.added;
+        if (r.grouped) groups++;
+        continue;
+      }
 
       const baseName = shape.name;
       const origMax = Math.round(Math.max(shape.width, shape.height));
