@@ -1,5 +1,5 @@
 {
-  "name": "Composant creator",
+  "name": "Les Temps modernes",
   "description": "Crée un composant pour chaque élément sélectionné, en une seule fois.",
   "host": "https://smeeters.github.io/component-creator",
   "code": "plugin.js",

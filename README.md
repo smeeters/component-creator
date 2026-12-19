@@ -1,6 +1,7 @@
-# Composant creator (Component creator)
+# Les Temps modernes (Modern Times)
 
-Plugin Penpot : sélectionne plusieurs éléments, un clic crée **un composant par élément**.
+Plugin Penpot : sélectionne plusieurs éléments, un clic crée **un composant par élément**, à la chaîne.
+Penpot plugin: select several elements, one click creates **one component per element**, assembly-line style.
 Penpot plugin: select several elements, one click creates **one component per element**.
 
 ## Installation
@@ -18,6 +19,7 @@ Dans Penpot : Plugins → Installer un plugin, puis coller l'URL :
 3. Cliquer sur **Créer**
 
 Les éléments déjà composants sont ignorés.
+Options : taille (plus grand côté, proportions conservées) et variantes de couleur.
 
 ---
 Version 1.0
