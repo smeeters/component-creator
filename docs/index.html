@@ -9,27 +9,22 @@
   body { margin:0; padding:12px; background:var(--bg); color:var(--fg);
          font-family:"Work Sans", system-ui, -apple-system, "Segoe UI", sans-serif; font-size:13px;
          display:flex; flex-direction:column; gap:12px; }
-  .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .row { display:flex; align-items:center; gap:8px; }
   h1 { font-size:14px; font-weight:600; margin:0; flex:1; }
-  h2 { font-size:12px; font-weight:600; margin:0 0 6px; }
   p { margin:0; line-height:1.4; }
-  #help { color:var(--muted); }
+  #help, small { color:var(--muted); }
   #info { min-height:18px; }
   fieldset { border:1px solid var(--line); border-radius:8px; margin:0; padding:10px; }
   legend { font-size:12px; font-weight:600; padding:0 4px; }
-  input[type=number], input[type=text], button { font:inherit; height:32px; border-radius:8px;
+  input[type=number], select, button { font:inherit; height:32px; border-radius:8px;
          border:1px solid var(--line); background:var(--field); color:var(--fg); padding:0 10px; }
-  input[type=number] { width:80px; }
-  input[type=text] { width:100%; }
   button { cursor:pointer; }
-  .chip { height:28px; padding:0 10px; }
-  .chip[aria-pressed="true"] { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:600; }
+  .vrow { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+  .vrow input { width:76px; flex:none; }
+  .vrow select { flex:1; min-width:0; padding:0 6px; }
+  .vrow .del { width:32px; padding:0; flex:none; }
   button#go { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:600; }
   button[disabled] { opacity:.4; cursor:not-allowed; }
-  #libColors { max-height:140px; overflow:auto; display:flex; flex-direction:column; gap:4px; margin-bottom:8px; }
-  label.opt { display:flex; align-items:center; gap:8px; }
-  .sw { width:14px; height:14px; border-radius:4px; border:1px solid var(--line); display:inline-block; flex:none; }
-  small { color:var(--muted); }
   #offer { display:none; flex-direction:column; gap:8px; padding:10px; border:1px solid var(--line); border-radius:8px; background:var(--field); }
   #offer.show { display:flex; }
   #offer button { flex:1; }
@@ -53,19 +48,10 @@
   <p id="help"></p>
 
   <fieldset>
-    <legend id="sizeLegend"></legend>
-    <div class="row" id="sizes" role="group"></div>
-    <div class="row" style="margin-top:8px">
-      <input id="customSize" type="number" min="1" max="2048" inputmode="numeric" aria-labelledby="customLbl">
-      <small id="customLbl"></small>
-    </div>
-  </fieldset>
-
-  <fieldset>
-    <legend id="colLegend"></legend>
-    <div id="libColors"></div>
-    <input id="hexList" type="text" spellcheck="false">
-    <small id="hexHelp"></small>
+    <legend id="varLegend"></legend>
+    <div id="variants"></div>
+    <button id="addVar" type="button"></button>
+    <p style="margin-top:8px"><small id="varHelp"></small></p>
   </fieldset>
 
   <p id="info" aria-live="polite"></p>
@@ -75,22 +61,20 @@ const T = {
   fr: {
     title: "Les Temps modernes", go: "Créer",
     help: "Sélectionne plusieurs éléments : chacun devient son propre composant (premier niveau uniquement). Les éléments déjà composants sont ignorés.",
-    sizeLegend: "Taille (px)", keep: "Garder", custom: "Autre taille", customLbl: "Plus grand côté, proportions conservées",
-    colLegend: "Variantes de couleur (facultatif)", hex: "#1F6FEB, #D1242F, #2DA44E", hexHelp: "Ou saisir des couleurs hex, séparées par une virgule. Une copie recolorée est créée par couleur, rangée dans un board « Variantes ».",
-    noLib: "Aucun token ni style de couleur",
-    tokens: "Tokens", styles: "Styles de couleur",
+    varLegend: "Variantes", addVar: "+ Ajouter une variante", sizePh: "Taille", noColor: "Couleur inchangée",
+    tokens: "Tokens", styles: "Styles de couleur", del: "Supprimer",
+    varHelp: "Chaque ligne crée un composant par élément : taille en px (plus grand côté, proportions conservées) et couleur issue d'un token ou d'un style. Les variantes sont rangées dans un board « Variantes ».",
     sel: (n) => n + " élément(s) sélectionné(s)", none: "Aucune sélection",
-    res: (c, v, s, f) => c + " créé(s)" + (v ? ", " + v + " variante(s)" : "") + (s ? ", " + s + " ignoré(s)" : "") + (f ? ", " + f + " en erreur" : ""),
+    res: (c, x, s, f) => c + " créé(s)" + (x ? ", " + x + " variante(s) en plus" : "") + (s ? ", " + s + " ignoré(s)" : "") + (f ? ", " + f + " en erreur" : ""),
   },
   en: {
     title: "Modern Times", go: "Create",
     help: "Select several elements: each one becomes its own component (top level only). Elements that are already components are skipped.",
-    sizeLegend: "Size (px)", keep: "Keep", custom: "Custom size", customLbl: "Longest side, proportions kept",
-    colLegend: "Color variants (optional)", hex: "#1F6FEB, #D1242F, #2DA44E", hexHelp: "Or type hex colors, comma-separated. One recolored copy is created per color, placed in a “Variantes” board.",
-    noLib: "No color tokens or styles",
-    tokens: "Tokens", styles: "Color styles",
+    varLegend: "Variants", addVar: "+ Add a variant", sizePh: "Size", noColor: "Keep color",
+    tokens: "Tokens", styles: "Color styles", del: "Remove",
+    varHelp: "Each row creates one component per element: size in px (longest side, proportions kept) and a color from a token or a style. Variants are placed in a “Variantes” board.",
     sel: (n) => n + " element(s) selected", none: "Nothing selected",
-    res: (c, v, s, f) => c + " created" + (v ? ", " + v + " variant(s)" : "") + (s ? ", " + s + " skipped" : "") + (f ? ", " + f + " failed" : ""),
+    res: (c, x, s, f) => c + " created" + (x ? ", " + x + " extra variant(s)" : "") + (s ? ", " + s + " skipped" : "") + (f ? ", " + f + " failed" : ""),
   },
 };
 const browserLangs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"];
@@ -100,72 +84,71 @@ const store = {
   set(v) { try { localStorage.setItem("lang", v); } catch (e) {} },
 };
 let lang = store.get() || "en";
-let count = 0, size = null, libColors = [], picked = new Set();
-const SIZES = [16, 20, 24, 32, 48, 64];
+let count = 0, libColors = [];
+let rows = [{ size: "", color: "" }]; // color = index dans libColors, ou ""
 const $ = (id) => document.getElementById(id);
 
-function renderSizes() {
+function renderRows() {
   const t = T[lang];
-  const box = $("sizes"); box.innerHTML = "";
-  [null, ...SIZES].forEach((v) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "chip";
-    b.textContent = v === null ? t.keep : v;
-    b.setAttribute("aria-pressed", String(size === v));
-    b.onclick = () => { size = v; $("customSize").value = ""; renderSizes(); };
-    box.appendChild(b);
-  });
-}
-function renderColors() {
-  const box = $("libColors"); box.innerHTML = "";
-  if (!libColors.length) { const s = document.createElement("small"); s.textContent = T[lang].noLib; box.appendChild(s); return; }
-  [["token", T[lang].tokens], ["style", T[lang].styles]].forEach(([src, label]) => {
-    const items = libColors.map((c, i) => [c, i]).filter(([c]) => c.source === src);
-    if (!items.length) return;
-    const hd = document.createElement("small"); hd.textContent = label; box.appendChild(hd);
-    items.forEach(([c, i]) => {
-      const l = document.createElement("label"); l.className = "opt";
-      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = picked.has(i);
-      cb.onchange = () => { cb.checked ? picked.add(i) : picked.delete(i); };
-      const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = c.hex;
-      l.append(cb, sw, document.createTextNode(" " + c.name + " (" + c.hex + ")"));
-      box.appendChild(l);
+  const box = $("variants"); box.innerHTML = "";
+  rows.forEach((r, i) => {
+    const d = document.createElement("div"); d.className = "vrow";
+    const size = document.createElement("input");
+    size.type = "number"; size.min = "1"; size.max = "2048"; size.placeholder = t.sizePh;
+    size.setAttribute("aria-label", t.sizePh); size.value = r.size;
+    size.oninput = () => { r.size = size.value; };
+    const sel = document.createElement("select");
+    sel.setAttribute("aria-label", t.noColor);
+    sel.add(new Option(t.noColor, ""));
+    [["token", t.tokens], ["style", t.styles]].forEach(([src, label]) => {
+      const items = libColors.map((c, k) => [c, k]).filter(([c]) => c.source === src);
+      if (!items.length) return;
+      const g = document.createElement("optgroup"); g.label = label;
+      items.forEach(([c, k]) => g.appendChild(new Option(c.name + " (" + c.hex + ")", String(k))));
+      sel.appendChild(g);
     });
+    sel.value = r.color;
+    sel.onchange = () => { r.color = sel.value; };
+    d.append(size, sel);
+    if (rows.length > 1) {
+      const del = document.createElement("button");
+      del.type = "button"; del.className = "del"; del.textContent = "×";
+      del.title = t.del; del.setAttribute("aria-label", t.del);
+      del.onclick = () => { rows.splice(i, 1); renderRows(); };
+      d.appendChild(del);
+    }
+    box.appendChild(d);
   });
 }
+
 function render(info) {
   const t = T[lang];
   document.documentElement.lang = lang;
   $("offer").classList.toggle("show", browserIsFr && !store.get());
   $("title").textContent = t.title; $("go").textContent = t.go; $("help").textContent = t.help;
-  $("sizeLegend").textContent = t.sizeLegend; $("customLbl").textContent = t.customLbl;
-  $("colLegend").textContent = t.colLegend; $("hexHelp").textContent = t.hexHelp; $("hexList").placeholder = t.hex;
-  $("customSize").placeholder = t.custom;
+  $("varLegend").textContent = t.varLegend; $("addVar").textContent = t.addVar; $("varHelp").textContent = t.varHelp;
   $("go").disabled = count === 0;
   $("info").textContent = info || (count ? t.sel(count) : t.none);
-  renderSizes(); renderColors();
-}
-
-function parseHex() {
-  return $("hexList").value.split(/[,\s;]+/).map((x) => x.trim()).filter(Boolean)
-    .map((x) => (x[0] === "#" ? x : "#" + x)).filter((x) => /^#[0-9a-fA-F]{6}$/.test(x))
-    .map((x) => ({ name: x.toUpperCase(), hex: x }));
+  renderRows();
 }
 
 $("offerYes").onclick = () => { lang = "fr"; store.set("fr"); render(); };
 $("offerNo").onclick = () => { lang = "en"; store.set("en"); render(); };
-$("customSize").oninput = (e) => { const v = Number(e.target.value); size = v > 0 ? v : null; renderSizes(); };
+$("addVar").onclick = () => { rows.push({ size: "", color: "" }); renderRows(); };
 $("go").onclick = () => {
-  const colors = [...picked].sort((a, b) => a - b).map((i) => libColors[i]).concat(parseHex());
-  parent.postMessage({ type: "create", size, colors }, "*");
+  const variants = rows.map((r) => ({
+    size: Number(r.size) > 0 ? Number(r.size) : null,
+    color: r.color !== "" && libColors[Number(r.color)] ? libColors[Number(r.color)] : null,
+  }));
+  parent.postMessage({ type: "create", variants }, "*");
 };
 
 window.addEventListener("message", (e) => {
   const m = e.data; if (!m) return;
   if (m.type === "selection") { count = m.count; render(); }
-  if (m.type === "colors") { libColors = m.colors || []; renderColors(); }
+  if (m.type === "colors") { libColors = m.colors || []; renderRows(); }
   if (m.type === "theme") document.body.dataset.theme = m.theme;
-  if (m.type === "result") render(T[lang].res(m.created, m.variants, m.skipped, m.failed));
+  if (m.type === "result") render(T[lang].res(m.created, m.extra, m.skipped, m.failed));
 });
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme) document.body.dataset.theme = theme;

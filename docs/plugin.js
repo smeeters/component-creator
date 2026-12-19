@@ -1,48 +1,55 @@
 penpot.ui.open("Les Temps modernes", "index.html?theme=" + penpot.theme, {
-  width: 320,
+  width: 340,
   height: 560,
 });
 
 function sendSelection() {
   penpot.ui.sendMessage({ type: "selection", count: penpot.selection.length });
 }
+
 function sendColors() {
   const colors = [];
-  // Styles de couleur de la bibliothèque
   try {
-    penpot.library.local.colors.forEach((c) => {
-      if (c.color) colors.push({ source: "style", name: c.path ? c.path + "/" + c.name : c.name, hex: c.color });
-    });
-  } catch (e) {}
-  // Tokens de couleur (tous les jeux)
-  try {
-    const seen = new Set();
     penpot.library.local.tokens.sets.forEach((set) => {
       set.tokens.forEach((t) => {
-        if (t.type !== "color" || seen.has(t.name)) return;
+        if (t.type !== "color") return;
         const v = t.resolvedValue !== undefined && t.resolvedValue !== null ? t.resolvedValue : t.value;
         const hex = Array.isArray(v) ? v[0] : v;
         if (typeof hex === "string" && /^#[0-9a-fA-F]{6}/.test(hex)) {
-          seen.add(t.name);
           colors.push({ source: "token", name: t.name, hex: hex.slice(0, 7) });
         }
       });
     });
   } catch (e) {}
+  try {
+    penpot.library.local.colors.forEach((c) => {
+      if (c.color) colors.push({ source: "style", name: c.path ? c.path + "/" + c.name : c.name, hex: c.color });
+    });
+  } catch (e) {}
   penpot.ui.sendMessage({ type: "colors", colors });
 }
 
-penpot.on("selectionchange", sendSelection);
-penpot.on("themechange", (theme) => penpot.ui.sendMessage({ type: "theme", theme }));
+function findToken(name) {
+  try {
+    for (const set of penpot.library.local.tokens.sets) {
+      const t = set.tokens.find((x) => x.name === name && x.type === "color");
+      if (t) return t;
+    }
+  } catch (e) {}
+  return null;
+}
 
-// Applique une couleur aux fonds et contours existants (récursif)
-function recolor(node, hex) {
+// Applique la couleur (fonds et contours existants), récursivement.
+// Pour un token : on lie le token ; sinon (ou en cas d'échec) on pose la valeur hex.
+function recolor(node, color, token) {
+  const hex = color.hex;
   try {
     if (Array.isArray(node.fills) && node.fills.length) {
       node.fills = node.fills.map((f) => ({
         fillColor: hex,
         fillOpacity: f.fillOpacity === undefined ? 1 : f.fillOpacity,
       }));
+      if (token) { try { token.applyToShapes([node], ["fill"]); } catch (e) {} }
     }
     if (Array.isArray(node.strokes) && node.strokes.length) {
       node.strokes = node.strokes.map((s) => ({
@@ -52,18 +59,33 @@ function recolor(node, hex) {
         strokeStyle: s.strokeStyle,
         strokeAlignment: s.strokeAlignment,
       }));
+      if (token) { try { token.applyToShapes([node], ["stroke-color"]); } catch (e) {} }
     }
   } catch (e) {}
-  if (node.children) node.children.forEach((c) => recolor(c, hex));
+  if (node.children) node.children.forEach((c) => recolor(c, color, token));
 }
 
-// Redimensionne en gardant les proportions : le plus grand côté = size
+// Plus grand côté = size, proportions conservées
 function fitTo(shape, size) {
   const max = Math.max(shape.width, shape.height);
   if (!max || !size) return;
   const k = size / max;
   shape.resize(shape.width * k, shape.height * k);
 }
+
+function applyVariant(shape, v, baseName, multi) {
+  if (v.size) fitTo(shape, v.size);
+  if (v.color) recolor(shape, v.color, v.color.source === "token" ? findToken(v.color.name) : null);
+  if (multi) {
+    const parts = [];
+    if (v.size) parts.push(v.size + "px");
+    if (v.color) parts.push(v.color.name);
+    if (parts.length) shape.name = baseName + "/" + parts.join(" · ");
+  }
+}
+
+penpot.on("selectionchange", sendSelection);
+penpot.on("themechange", (theme) => penpot.ui.sendMessage({ type: "theme", theme }));
 
 penpot.ui.onMessage((msg) => {
   if (msg.type === "ready") {
@@ -73,8 +95,8 @@ penpot.ui.onMessage((msg) => {
   }
   if (msg.type !== "create") return;
 
-  const size = Number(msg.size) > 0 ? Number(msg.size) : null;
-  const colors = Array.isArray(msg.colors) ? msg.colors : [];
+  const variants = Array.isArray(msg.variants) && msg.variants.length ? msg.variants : [{ size: null, color: null }];
+  const multi = variants.length > 1;
 
   // Premier niveau uniquement
   const selected = [...penpot.selection];
@@ -89,9 +111,7 @@ penpot.ui.onMessage((msg) => {
   };
   const topIds = selected.filter((s) => !hasSelectedAncestor(s)).map((s) => s.id);
 
-  // Zone de dépôt des variantes : à droite de la sélection
-  let maxRight = -Infinity;
-  let minY = Infinity;
+  let maxRight = -Infinity, minY = Infinity;
   selected.forEach((s) => {
     maxRight = Math.max(maxRight, s.x + s.width);
     minY = Math.min(minY, s.y);
@@ -99,24 +119,23 @@ penpot.ui.onMessage((msg) => {
 
   penpot.selection = [];
 
-  let created = 0, skipped = 0, failed = 0, variants = 0;
-  let variantBoard = null;
+  let created = 0, skipped = 0, failed = 0, extra = 0;
   const gap = 16;
-  const cell = (size || 48) + gap;
-  let row = 0;
+  const biggest = Math.max(48, ...variants.map((v) => v.size || 0));
+  const cell = biggest + gap;
+  let board = null;
 
-  if (colors.length) {
+  if (multi) {
     try {
-      variantBoard = penpot.createBoard();
-      variantBoard.name = "Variantes";
-      variantBoard.x = maxRight + 80;
-      variantBoard.y = minY;
-      variantBoard.resize(cell * (colors.length + 0) + gap, cell * topIds.length + gap);
-    } catch (e) {
-      variantBoard = null;
-    }
+      board = penpot.createBoard();
+      board.name = "Variantes";
+      board.x = maxRight + 80;
+      board.y = minY;
+      board.resize(cell * (variants.length - 1) + gap, cell * topIds.length + gap);
+    } catch (e) { board = null; }
   }
 
+  let row = 0;
   for (const id of topIds) {
     try {
       const shape = penpot.currentPage && penpot.currentPage.getShapeById(id);
@@ -127,33 +146,36 @@ penpot.ui.onMessage((msg) => {
       if (already) { skipped++; continue; }
 
       const baseName = shape.name;
-      if (size) fitTo(shape, size);
 
-      // Variantes de couleur : copies recolorées, rangées dans le board « Variantes »
-      colors.forEach((c, i) => {
-        try {
-          const copy = shape.clone();
-          copy.name = baseName + "/" + c.name;
-          recolor(copy, c.hex);
-          if (variantBoard) {
-            variantBoard.appendChild(copy);
-            copy.x = variantBoard.x + gap + i * cell;
-            copy.y = variantBoard.y + gap + row * cell;
-          }
-          penpot.library.local.createComponent([copy]);
-          variants++;
-        } catch (e) {
-          failed++;
-        }
+      // 1) copies de l'original pour les variantes suivantes (avant toute modification)
+      const copies = variants.slice(1).map(() => {
+        try { return shape.clone(); } catch (e) { return null; }
       });
-      row++;
 
+      // 2) première variante : l'élément lui-même
+      applyVariant(shape, variants[0], baseName, multi);
       penpot.library.local.createComponent([shape]);
       created++;
+
+      // 3) variantes suivantes
+      copies.forEach((copy, i) => {
+        if (!copy) { failed++; return; }
+        try {
+          applyVariant(copy, variants[i + 1], baseName, multi);
+          if (board) {
+            board.appendChild(copy);
+            copy.x = board.x + gap + i * cell;
+            copy.y = board.y + gap + row * cell;
+          }
+          penpot.library.local.createComponent([copy]);
+          extra++;
+        } catch (e) { failed++; }
+      });
+      row++;
     } catch (e) {
       failed++;
     }
   }
 
-  penpot.ui.sendMessage({ type: "result", created, skipped, failed, variants });
+  penpot.ui.sendMessage({ type: "result", created, extra, skipped, failed });
 });

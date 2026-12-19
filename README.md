@@ -19,7 +19,7 @@ Dans Penpot : Plugins → Installer un plugin, puis coller l'URL :
 3. Cliquer sur **Créer**
 
 Les éléments déjà composants sont ignorés.
-Options : taille (plus grand côté, proportions conservées) et variantes de couleur.
+Variantes : chaque ligne = une taille (plus grand côté) + une couleur (token ou style).
 
 ---
 Version 1.0
