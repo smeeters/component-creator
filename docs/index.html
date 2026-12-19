@@ -51,6 +51,7 @@
     <legend id="varLegend"></legend>
     <div id="variants"></div>
     <button id="addVar" type="button"></button>
+    <label class="row" style="margin-top:8px"><input id="combine" type="checkbox" checked> <span id="combineLbl"></span></label>
     <p style="margin-top:8px"><small id="varHelp"></small></p>
   </fieldset>
 
@@ -61,20 +62,20 @@ const T = {
   fr: {
     title: "Les Temps modernes", go: "Créer",
     help: "Sélectionne plusieurs éléments : chacun devient son propre composant (premier niveau uniquement). Les éléments déjà composants sont ignorés.",
-    varLegend: "Variantes", addVar: "+ Ajouter une variante", sizePh: "Taille", noColor: "Couleur inchangée",
+    varLegend: "Variantes", addVar: "+ Ajouter une variante", combine: "Combiner en variantes Penpot (propriétés size et color)", sizePh: "Taille", noColor: "Couleur inchangée",
     tokens: "Tokens", styles: "Styles de couleur", del: "Supprimer",
-    varHelp: "Chaque ligne crée un composant par élément : taille en px (plus grand côté, proportions conservées) et couleur issue d'un token ou d'un style. Les variantes sont rangées dans un board « Variantes ».",
+    varHelp: "Chaque ligne crée un composant par élément : taille en px (plus grand côté, proportions conservées) et couleur issue d'un token ou d'un style.",
     sel: (n) => n + " élément(s) sélectionné(s)", none: "Aucune sélection",
-    res: (c, x, s, f) => c + " créé(s)" + (x ? ", " + x + " variante(s) en plus" : "") + (s ? ", " + s + " ignoré(s)" : "") + (f ? ", " + f + " en erreur" : ""),
+    res: (c, x, s, f, g) => c + " créé(s)" + (x ? ", " + x + " variante(s) en plus" : "") + (g ? ", " + g + " groupe(s) de variantes" : "") + (s ? ", " + s + " ignoré(s)" : "") + (f ? ", " + f + " en erreur" : ""),
   },
   en: {
     title: "Modern Times", go: "Create",
     help: "Select several elements: each one becomes its own component (top level only). Elements that are already components are skipped.",
-    varLegend: "Variants", addVar: "+ Add a variant", sizePh: "Size", noColor: "Keep color",
+    varLegend: "Variants", addVar: "+ Add a variant", combine: "Combine into Penpot variants (size and color properties)", sizePh: "Size", noColor: "Keep color",
     tokens: "Tokens", styles: "Color styles", del: "Remove",
-    varHelp: "Each row creates one component per element: size in px (longest side, proportions kept) and a color from a token or a style. Variants are placed in a “Variantes” board.",
+    varHelp: "Each row creates one component per element: size in px (longest side, proportions kept) and a color from a token or a style. ",
     sel: (n) => n + " element(s) selected", none: "Nothing selected",
-    res: (c, x, s, f) => c + " created" + (x ? ", " + x + " extra variant(s)" : "") + (s ? ", " + s + " skipped" : "") + (f ? ", " + f + " failed" : ""),
+    res: (c, x, s, f, g) => c + " created" + (x ? ", " + x + " extra variant(s)" : "") + (g ? ", " + g + " variant group(s)" : "") + (s ? ", " + s + " skipped" : "") + (f ? ", " + f + " failed" : ""),
   },
 };
 const browserLangs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || "en"];
@@ -126,7 +127,7 @@ function render(info) {
   document.documentElement.lang = lang;
   $("offer").classList.toggle("show", browserIsFr && !store.get());
   $("title").textContent = t.title; $("go").textContent = t.go; $("help").textContent = t.help;
-  $("varLegend").textContent = t.varLegend; $("addVar").textContent = t.addVar; $("varHelp").textContent = t.varHelp;
+  $("varLegend").textContent = t.varLegend; $("addVar").textContent = t.addVar; $("combineLbl").textContent = t.combine; $("varHelp").textContent = t.varHelp;
   $("go").disabled = count === 0;
   $("info").textContent = info || (count ? t.sel(count) : t.none);
   renderRows();
@@ -140,7 +141,7 @@ $("go").onclick = () => {
     size: Number(r.size) > 0 ? Number(r.size) : null,
     color: r.color !== "" && libColors[Number(r.color)] ? libColors[Number(r.color)] : null,
   }));
-  parent.postMessage({ type: "create", variants }, "*");
+  parent.postMessage({ type: "create", variants, combine: $("combine").checked }, "*");
 };
 
 window.addEventListener("message", (e) => {
@@ -148,7 +149,7 @@ window.addEventListener("message", (e) => {
   if (m.type === "selection") { count = m.count; render(); }
   if (m.type === "colors") { libColors = m.colors || []; renderRows(); }
   if (m.type === "theme") document.body.dataset.theme = m.theme;
-  if (m.type === "result") render(T[lang].res(m.created, m.extra, m.skipped, m.failed));
+  if (m.type === "result") render(T[lang].res(m.created, m.extra, m.skipped, m.failed, m.groups));
 });
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme) document.body.dataset.theme = theme;
