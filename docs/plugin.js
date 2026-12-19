@@ -1,6 +1,6 @@
-penpot.ui.open("Les Temps modernes", "index.html?theme=" + penpot.theme, {
-  width: 340,
-  height: 560,
+penpot.ui.open("Les Temps modernes", "index.html", {
+  width: 380,
+  height: 620,
 });
 
 function sendSelection() {
@@ -146,6 +146,51 @@ function ensureProps(vs, names, fresh) {
   return pos;
 }
 
+// Retrouve le nom de la couleur d'origine d'un composant (token, style, ou valeur connue)
+function originalColorName(node) {
+  try {
+    if (node.tokens) {
+      if (node.tokens.fill) return node.tokens.fill;
+      if (node.tokens.strokeColor) return node.tokens.strokeColor;
+    }
+    const f = Array.isArray(node.fills) && node.fills.length ? node.fills[0] : null;
+    if (f) {
+      if (f.fillColorRefId) {
+        const st = penpot.library.local.colors.find((c) => c.id === f.fillColorRefId);
+        if (st) return st.path ? st.path + "/" + st.name : st.name;
+      }
+      if (f.fillColor) {
+        const hex = String(f.fillColor).toLowerCase();
+        const found = knownColors().find((c) => c.hex.toLowerCase() === hex);
+        if (found) return found.name;
+      }
+    }
+  } catch (e) {}
+  for (const c of node.children || []) {
+    const n = originalColorName(c);
+    if (n) return n;
+  }
+  return null;
+}
+
+function knownColors() {
+  const list = [];
+  try {
+    penpot.library.local.tokens.sets.forEach((set) => set.tokens.forEach((t) => {
+      if (t.type !== "color") return;
+      const v = t.resolvedValue !== undefined && t.resolvedValue !== null ? t.resolvedValue : t.value;
+      const hex = Array.isArray(v) ? v[0] : v;
+      if (typeof hex === "string" && /^#[0-9a-fA-F]{6}/.test(hex)) list.push({ name: t.name, hex: hex.slice(0, 7) });
+    }));
+  } catch (e) {}
+  try {
+    penpot.library.local.colors.forEach((c) => {
+      if (c.color) list.push({ name: c.path ? c.path + "/" + c.name : c.name, hex: c.color });
+    });
+  } catch (e) {}
+  return list;
+}
+
 // Génère des variantes à partir d'un composant déjà existant (l'original est conservé)
 function fromExisting(shape, variants, combine, cell) {
   const comp = shape.component();
@@ -154,6 +199,7 @@ function fromExisting(shape, variants, combine, cell) {
   const origMax = Math.round(Math.max(main.width, main.height));
   const useSize = variants.some((v) => v.size);
   const useColor = variants.some((v) => v.color);
+  const origColor = originalColorName(main) || "default";
 
   const dups = variants.map((v, i) => {
     const d = comp.duplicate();
@@ -191,7 +237,7 @@ function fromExisting(shape, variants, combine, cell) {
 
   if (fresh) {
     const base = find(comp);
-    if (base) names.forEach((n) => base.setVariantProperty(pos[n], n === "size" ? String(origMax) : "default"));
+    if (base) names.forEach((n) => base.setVariantProperty(pos[n], n === "size" ? String(origMax) : origColor));
   }
   dups.forEach((d, i) => {
     const t = find(d);
