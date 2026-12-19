@@ -173,6 +173,20 @@ function originalColorName(node) {
   return null;
 }
 
+function firstHex(node) {
+  try {
+    const f = Array.isArray(node.fills) && node.fills.length ? node.fills[0] : null;
+    if (f && f.fillColor) return String(f.fillColor).toLowerCase();
+    const st = Array.isArray(node.strokes) && node.strokes.length ? node.strokes[0] : null;
+    if (st && st.strokeColor) return String(st.strokeColor).toLowerCase();
+  } catch (e) {}
+  for (const c of node.children || []) {
+    const h = firstHex(c);
+    if (h) return h;
+  }
+  return null;
+}
+
 function knownColors() {
   const list = [];
   try {
@@ -199,7 +213,7 @@ function fromExisting(shape, variants, combine, cell) {
   const origMax = Math.round(Math.max(main.width, main.height));
   const useSize = variants.some((v) => v.size);
   const useColor = variants.some((v) => v.color);
-  const origColor = originalColorName(main) || "default";
+  const origColor = originalColorName(main) || firstHex(main) || "default";
 
   const dups = variants.map((v, i) => {
     const d = comp.duplicate();
@@ -219,7 +233,7 @@ function fromExisting(shape, variants, combine, cell) {
   if (useColor) names.push("color");
   const val = {
     size: (v) => String(v.size || origMax),
-    color: (v) => (v.color ? v.color.name : "default"),
+    color: (v) => (v.color ? v.color.name : origColor),
   };
 
   let vs, list, fresh = false;
@@ -235,9 +249,20 @@ function fromExisting(shape, variants, combine, cell) {
   list = vs.variantComponents();
   const find = (c) => list.find((x) => x.id === c.id);
 
-  if (fresh) {
-    const base = find(comp);
-    if (base) names.forEach((n) => base.setVariantProperty(pos[n], n === "size" ? String(origMax) : origColor));
+  const base = find(comp);
+  if (base) {
+    if (fresh) {
+      names.forEach((n) => base.setVariantProperty(pos[n], n === "size" ? String(origMax) : origColor));
+    } else {
+      // groupe existant : on ne touche la base que si sa valeur est vide ou générique
+      let cur = {};
+      try { cur = base.variantProps || {}; } catch (e) {}
+      names.forEach((n) => {
+        const v = cur[n];
+        const generic = v === undefined || v === null || v === "" || v === "default" || /^Value \d+$/i.test(String(v));
+        if (generic) base.setVariantProperty(pos[n], n === "size" ? String(origMax) : origColor);
+      });
+    }
   }
   dups.forEach((d, i) => {
     const t = find(d);

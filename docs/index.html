@@ -14,7 +14,7 @@
 *{scrollbar-width:none}
 ::-webkit-scrollbar{width:0;height:0;display:none}
 html,body{height:100%;margin:0}
-body{background:var(--night);color:var(--ink);font:15px/1.45 var(--body);display:grid;grid-template-rows:56px 1fr auto;overflow:hidden}
+body{background:var(--night);color:var(--ink);font:15px/1.45 var(--body);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:56px minmax(0,1fr) auto;overflow:hidden;width:100%;min-width:0}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--lantern);outline-offset:2px}
 .ic{fill:currentColor;flex:none;width:18px;height:18px;display:block}
@@ -30,7 +30,7 @@ p{margin:0}
 .top .name{font:400 21px/1 var(--display);color:var(--lantern);letter-spacing:.02em}
 
 /* Contenu */
-main{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding:16px 18px 24px}
+main{min-height:0;min-width:0;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column;gap:16px;padding:16px 18px 24px}
 .card{background:var(--surface);border-radius:14px;flex-direction:column;gap:12px;padding:14px;display:flex;min-width:0}
 .offer{background:var(--glow);box-shadow:inset 0 0 0 1px var(--lantern);border-radius:14px;flex-direction:column;gap:10px;padding:12px 14px;display:none}
 .offer.show{display:flex}
@@ -59,9 +59,8 @@ main{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:16px;pa
 .combo.has .input{padding-left:32px}
 .combo .input{padding-right:30px;text-overflow:ellipsis}
 .combo .chev{position:absolute;right:8px;top:50%;transform:translateY(-50%);color:var(--dim);pointer-events:none;width:16px;height:16px}
-.lb{position:absolute;z-index:20;right:0;width:min(310px,calc(100vw - 36px));top:calc(100% + 4px);max-height:220px;overflow-y:auto;margin:0;padding:6px;list-style:none;background:var(--raised);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #0009;scrollbar-width:thin}
+.lb{position:fixed;z-index:50;left:0;top:0;width:280px;max-height:220px;overflow-y:auto;margin:0;padding:6px;list-style:none;background:var(--raised);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #0009;scrollbar-width:thin}
 .lb::-webkit-scrollbar{display:block;width:6px}
-.combo.up .lb{top:auto;bottom:calc(100% + 4px)}
 .lb .grp{color:var(--faint);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:6px 8px 2px}
 .lb [role=option]{display:flex;align-items:center;gap:8px;border-radius:8px;padding:6px 8px;cursor:pointer;font-size:14px;min-width:0}
 .lb [role=option] .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -82,6 +81,7 @@ main{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:16px;pa
 .sw2 input:focus-visible+span{outline:2px solid var(--lantern);outline-offset:2px}
 
 /* Pied */
+.foot .btn{flex:none}
 .foot{border-top:1px solid var(--line);align-items:center;gap:10px;padding:12px 14px;display:flex;background:var(--night)}
 #toast{background:var(--lantern);color:var(--night);opacity:0;pointer-events:none;z-index:30;border-radius:12px;padding:10px 14px;font-size:14px;font-weight:700;transition:all .2s;position:fixed;bottom:72px;left:16px;right:16px;transform:translateY(6px)}
 #toast.show{opacity:1;transform:none}
@@ -121,7 +121,7 @@ main{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:16px;pa
 </main>
 
 <footer class="foot">
-  <span class="pill grow" id="info" aria-live="polite" style="justify-content:flex-start;overflow:hidden;text-overflow:ellipsis"></span>
+  <span class="pill grow" id="info" aria-live="polite" style="justify-content:flex-start;white-space:normal;border-radius:12px;line-height:1.3"></span>
   <button class="btn primary" id="go" type="button"></button>
 </footer>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -218,20 +218,32 @@ function makeCombo(r) {
     const cur = items[active];
     if (cur) { input.setAttribute("aria-activedescendant", cur._li.id); cur._li.scrollIntoView({ block: "nearest" }); }
   }
+  function place() {
+    if (lb.hidden) return;
+    const r0 = input.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight, m = 8;
+    const w = Math.max(160, Math.min(320, vw - 2 * m));
+    const left = Math.min(Math.max(m, r0.right - w), vw - w - m);
+    const below = vh - r0.bottom - m - 4, above = r0.top - m - 4;
+    const up = below < 160 && above > below;
+    const space = Math.max(90, up ? above : below);
+    lb.style.width = w + "px"; lb.style.left = left + "px";
+    lb.style.maxHeight = Math.min(240, space) + "px";
+    if (up) { lb.style.top = "auto"; lb.style.bottom = (vh - r0.top + 4) + "px"; }
+    else { lb.style.bottom = "auto"; lb.style.top = (r0.bottom + 4) + "px"; }
+  }
+  window.addEventListener("resize", place);
+  document.addEventListener("scroll", place, true);
   function open() {
     build(input.value === (sel() ? sel().name : "") ? "" : input.value);
-    const rect = wrap.getBoundingClientRect();
-    const below = window.innerHeight - rect.bottom - 70, above = rect.top - 56;
-    wrap.classList.toggle("up", below < 200 && above > below);
     lb.hidden = false; input.setAttribute("aria-expanded", "true");
-    mark();
+    place(); mark();
   }
   function close() { lb.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); showSelected(); }
   function choose(it) { r.color = it.idx; close(); input.blur(); }
 
   input.addEventListener("focus", () => { input.select(); open(); });
   input.addEventListener("click", () => { if (lb.hidden) open(); });
-  input.addEventListener("input", () => { build(input.value); lb.hidden = false; input.setAttribute("aria-expanded", "true"); });
+  input.addEventListener("input", () => { build(input.value); lb.hidden = false; input.setAttribute("aria-expanded", "true"); place(); });
   input.addEventListener("blur", close);
   input.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown") { e.preventDefault(); if (lb.hidden) open(); else { active = Math.min(items.length - 1, active + 1); mark(); } }
